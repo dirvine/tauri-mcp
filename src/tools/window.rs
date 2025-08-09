@@ -19,7 +19,7 @@ use objc::{msg_send, sel, sel_impl};
 #[cfg(target_os = "windows")]
 use windows::Win32::Foundation::{HWND, RECT};
 #[cfg(target_os = "windows")]
-use windows::Win32::UI::WindowsAndMessaging::{GetWindowRect, GetWindowText, GetWindowTextLengthW};
+use windows::Win32::UI::WindowsAndMessaging::{GetWindowRect, GetWindowTextW, GetWindowTextLengthW};
 
 #[cfg(target_os = "linux")]
 use x11::xlib;
