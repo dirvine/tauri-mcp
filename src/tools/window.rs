@@ -55,15 +55,34 @@ impl WindowManager {
         Self {}
     }
     
+    /// Take a screenshot of the screen
+    ///
+    /// Note: This uses screen capture which requires the window to be visible.
+    /// On macOS, for WebView screenshots that work when the window is hidden,
+    /// use `call_ipc_command` with `plugin:native-webview|snapshot` if the
+    /// Tauri app has tauri-plugin-native-webview installed.
     pub async fn take_screenshot(&self, process_id: &str, output_path: Option<PathBuf>) -> Result<String> {
         info!("Taking screenshot for process: {}", process_id);
-        
-        let screens = Screen::all().map_err(|e| TauriMcpError::ScreenshotError(e.to_string()))?;
-        
+
+        let screens = Screen::all().map_err(|e| {
+            #[cfg(target_os = "macos")]
+            {
+                TauriMcpError::ScreenshotError(format!(
+                    "{}. Tip: For WebView screenshots on macOS (even when hidden), use \
+                    call_ipc_command with 'plugin:native-webview|snapshot' if the app has \
+                    tauri-plugin-native-webview installed.", e
+                ))
+            }
+            #[cfg(not(target_os = "macos"))]
+            {
+                TauriMcpError::ScreenshotError(e.to_string())
+            }
+        })?;
+
         if screens.is_empty() {
             return Err(TauriMcpError::ScreenshotError("No screens found".to_string()));
         }
-        
+
         let screen = &screens[0];
         let image = screen.capture().map_err(|e| TauriMcpError::ScreenshotError(e.to_string()))?;
         

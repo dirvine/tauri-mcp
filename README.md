@@ -182,6 +182,72 @@ await use_mcp_tool("tauri-mcp", "send_keyboard_input", {
 - **Windows** - Full support with native window APIs
 - **Linux** - X11 support (Wayland in progress)
 
+### macOS WebView Debugging
+
+On macOS, WKWebView doesn't expose Chrome DevTools Protocol (CDP) like WebView2 on Windows or WebKitGTK on Linux. This means some debugging tools (`execute_js`, screenshots via CDP) require an alternative approach.
+
+#### Solution: tauri-plugin-native-webview
+
+For full WebView debugging support on macOS, Tauri apps can install the `tauri-plugin-native-webview` plugin:
+
+```toml
+# In the Tauri app's Cargo.toml
+[dependencies]
+tauri-plugin-native-webview = "0.1"
+```
+
+Then register the plugin:
+
+```rust
+fn main() {
+    tauri::Builder::default()
+        .plugin(tauri_plugin_native_webview::init())
+        .run(tauri::generate_context!())
+        .expect("failed to run app");
+}
+```
+
+#### Using Plugin Commands via MCP
+
+Once installed, use `call_ipc_command` to access native WebView capabilities:
+
+```javascript
+// Take screenshot (works even when window is hidden!)
+await use_mcp_tool("tauri-mcp", "call_ipc_command", {
+  process_id: "uuid-here",
+  command_name: "plugin:native-webview|snapshot",
+  args: {}
+});
+// Returns: { data: "base64png...", width: 1920, height: 1080 }
+
+// Execute JS and get return value
+await use_mcp_tool("tauri-mcp", "call_ipc_command", {
+  process_id: "uuid-here",
+  command_name: "plugin:native-webview|eval_js",
+  args: { code: "return document.title" }
+});
+// Returns: { success: true, result: "\"Page Title\"" }
+
+// Get WebView debug info
+await use_mcp_tool("tauri-mcp", "call_ipc_command", {
+  process_id: "uuid-here",
+  command_name: "plugin:native-webview|debug_info",
+  args: {}
+});
+// Returns: { windowTitle, url, isVisible, size, ... }
+```
+
+#### Plugin Advantages
+
+| Feature | CDP (Windows/Linux) | Native Plugin (macOS) |
+|---------|---------------------|----------------------|
+| Screenshot when hidden | ❌ Requires visible window | ✅ Works when hidden |
+| JS with return values | ✅ Via Runtime.evaluate | ✅ Via IPC callback |
+| Window state | ✅ Via Page APIs | ✅ Via Tauri APIs |
+| Setup required | DevTools port flag | Plugin installation |
+
+The native plugin uses `WKWebView.takeSnapshotWithConfiguration:` which captures the actual WebView content even when the window is minimized or occluded - perfect for CI/CD pipelines and automated testing.
+
 ## Development
 
 ### Building
