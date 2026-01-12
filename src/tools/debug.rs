@@ -264,7 +264,46 @@ impl DebugTools {
                 }
             }
         }
-        
-        Err(TauriMcpError::WebDriverError("No debug port found".to_string()))
+
+        // Provide helpful error message with macOS guidance
+        #[cfg(target_os = "macos")]
+        {
+            Err(TauriMcpError::WebDriverError(
+                "No Chrome DevTools Protocol port found. On macOS, WKWebView doesn't expose CDP. \
+                For WebView debugging, install tauri-plugin-native-webview in your Tauri app and use \
+                call_ipc_command with 'plugin:native-webview|eval_js' or 'plugin:native-webview|snapshot'. \
+                See: https://github.com/AHornerr/tauri-mcp#macos-webview-debugging".to_string()
+            ))
+        }
+
+        #[cfg(not(target_os = "macos"))]
+        {
+            Err(TauriMcpError::WebDriverError(
+                "No debug port found. Ensure the Tauri app was launched with --remote-debugging-port \
+                or that DevTools is enabled.".to_string()
+            ))
+        }
+    }
+
+    /// Check if the native webview plugin is likely available
+    ///
+    /// This is a hint - actual availability depends on the Tauri app having
+    /// tauri-plugin-native-webview installed.
+    pub fn suggest_native_plugin(&self) -> Option<&'static str> {
+        #[cfg(target_os = "macos")]
+        {
+            Some(
+                "On macOS, consider using tauri-plugin-native-webview for WebView debugging. \
+                Use call_ipc_command with these commands:\n\
+                - 'plugin:native-webview|snapshot' - Capture WebView (works when hidden)\n\
+                - 'plugin:native-webview|eval_js' - Execute JS with return values\n\
+                - 'plugin:native-webview|debug_info' - Get window state"
+            )
+        }
+
+        #[cfg(not(target_os = "macos"))]
+        {
+            None
+        }
     }
 }
