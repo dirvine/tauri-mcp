@@ -484,9 +484,9 @@ impl McpServerImpl {
                 "tools": {
                     "listTools": true
                 },
-                "resources": null,
-                "prompts": null,
-                "logging": null
+                "resources": {},
+                "prompts": {},
+                "logging": {}
             }
         }))
     }
