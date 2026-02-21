@@ -13,7 +13,7 @@ struct EnumData {
 
 #[cfg(target_os = "windows")]
 pub fn get_window_by_pid(pid: u32) -> Result<Option<windows::Win32::Foundation::HWND>> {
-    use windows::Win32::Foundation::HWND;
+    use windows::Win32::Foundation::LPARAM;
     use windows::Win32::UI::WindowsAndMessaging::EnumWindows;
     use std::sync::Mutex;
     
@@ -25,8 +25,8 @@ pub fn get_window_by_pid(pid: u32) -> Result<Option<windows::Win32::Foundation::
     unsafe {
         EnumWindows(
             Some(enum_window_callback),
-            &data as *const _ as isize,
-        );
+            LPARAM(&data as *const _ as isize),
+        ).ok();
     }
     
     let result = data.lock().unwrap();
@@ -34,20 +34,20 @@ pub fn get_window_by_pid(pid: u32) -> Result<Option<windows::Win32::Foundation::
 }
 
 #[cfg(target_os = "windows")]
-unsafe extern "system" fn enum_window_callback(hwnd: HWND, lparam: isize) -> i32 {
+unsafe extern "system" fn enum_window_callback(hwnd: windows::Win32::Foundation::HWND, lparam: windows::Win32::Foundation::LPARAM) -> windows::Win32::Foundation::BOOL {
     use std::sync::Mutex;
     use windows::Win32::UI::WindowsAndMessaging::GetWindowThreadProcessId;
     
-    let data = &*(lparam as *const Mutex<EnumData>);
+    let data = &*(lparam.0 as *const Mutex<EnumData>);
     let mut process_id = 0u32;
     GetWindowThreadProcessId(hwnd, Some(&mut process_id));
     
     let mut enum_data = data.lock().unwrap();
     if process_id == enum_data.target_pid {
         enum_data.window = Some(hwnd);
-        return 0;
+        return windows::Win32::Foundation::BOOL(0);
     }
-    1
+    windows::Win32::Foundation::BOOL(1)
 }
 
 #[cfg(target_os = "linux")]
